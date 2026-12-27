@@ -1368,8 +1368,8 @@ describe('src/component/scheduled', () => {
             expect(clock.unrefCount).toBe(clock.armedCount);
         });
 
-        it('should unref the recheck timer of a repeated hour', async () => {
-            // 01:10 EST, the second occurrence of 01:xx: croner answers with a past instant here
+        it('should unref every timer it arms in a repeated hour', async () => {
+            // 01:10 EST, the second occurrence of 01:xx
             const clock = new UnrefClock(Date.parse('2026-11-01T06:10:00.500Z'));
             const seen: string[] = [];
             const c = defineScheduledComponent({
@@ -1384,10 +1384,19 @@ describe('src/component/scheduled', () => {
             });
 
             await c.start();
-            clock.advance(55 * 60 * 1000);
-            await drain();
+
+            for (let i = 0; i < 55; i++) {
+                clock.advance(60_000);
+                await drain(); // settles the pass, else the next slot is dropped as running
+            }
+
             await c.stop();
-            expect(seen).toEqual(['2026-11-01T07:00:00.000Z']);
+            expect(seen).toEqual([
+                '2026-11-01T06:15:00.000Z',
+                '2026-11-01T06:30:00.000Z',
+                '2026-11-01T06:45:00.000Z',
+                '2026-11-01T07:00:00.000Z', // 02:00 EST
+            ]);
             expect(clock.armedCount).toBeGreaterThan(1);
             expect(clock.unrefCount).toBe(clock.armedCount);
         });
