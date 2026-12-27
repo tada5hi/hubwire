@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.4](https://github.com/tada5hi/hubwire/compare/hubwire-v0.2.3...hubwire-v0.2.4) (2026-12-27)
+
+
+### Features
+
+* let an interval component run a pass now with trigger() ([#51](https://github.com/tada5hi/hubwire/issues/51)) ([34b3f1b](https://github.com/tada5hi/hubwire/commit/34b3f1bc7d1f039a809ed272ab9f3d2e1c2ff4ab)), refs [#42](https://github.com/tada5hi/hubwire/issues/42) [#47](https://github.com/tada5hi/hubwire/issues/47)
+
+
+### Bug Fixes
+
+* **deps:** bump croner from 10.0.1 to 11.0.0 in the majorprod group ([#27](https://github.com/tada5hi/hubwire/issues/27)) ([e9b8a48](https://github.com/tada5hi/hubwire/commit/e9b8a48d9424705b32cd6217ad882e7c9f911782))
+
 ## [0.2.3](https://github.com/tada5hi/hubwire/compare/hubwire-v0.2.2...hubwire-v0.2.3) (2026-11-16)
 
 
