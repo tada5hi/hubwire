@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.4](https://github.com/tada5hi/hubwire/compare/amqp-v0.2.3...amqp-v0.2.4) (2026-12-27)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @hubwire/test bumped from ^0.1.3 to ^0.1.4
+    * hubwire bumped from ^0.2.3 to ^0.2.4
+  * peerDependencies
+    * hubwire bumped from ^0.2.3 to ^0.2.4
+
 ## [0.2.3](https://github.com/tada5hi/hubwire/compare/amqp-v0.2.2...amqp-v0.2.3) (2026-11-16)
 
 
