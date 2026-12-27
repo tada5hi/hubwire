@@ -346,11 +346,14 @@ const installer = defineIntervalComponent({
     handler: async () => ((await packages.installPending()) === 0 ? { done: true } : undefined),
 });
 
-// signal: aborted by stop() while a pass runs
+// signal: aborted by stop() or trigger({ abort: true }) while a pass runs
 const indexer = defineIntervalComponent({
     intervalMs: 10_000,
     handler: ({ signal }) => index.reconcile({ signal }),
 });
+
+// trigger(): run a pass now, e.g. on a push event
+events.on('indexRequested', () => indexer.trigger());
 ```
 
 - No pass at `start()` unless `runOnStart: true`; the first one comes after `intervalMs`.
@@ -367,6 +370,12 @@ const indexer = defineIntervalComponent({
 - `stop()` aborts the signal of the pass in flight and arms nothing after it, whatever the pass
   returns; it does not wait for the pass, `settled()` does. A pass that throws because of the abort
   is reported to `hooks.onError` like any other failure.
+- `trigger()` runs a pass now: it cuts the current wait, and while a pass is in flight one next pass
+  runs right after it, whatever that pass returns (also `{ done: true }` or a failure) and however
+  often `trigger()` was called. The triggered pass's own result decides what follows.
+  `trigger({ abort: true })` also aborts the signal of the pass in flight, for a pass that is only
+  parked on I/O such as a long-poll; if the handler throws because of it, `hooks.onError` gets the
+  error. It does nothing while the loop is not running, and `stop()` clears a requested pass.
 - A `start()` during a pass joins it: it resolves once the pass settled, also when the pass's own
   handler called it. A `start()` while the loop only waits does nothing.
 - A loop started again while a pass of the stopped one is still in flight never runs a second
@@ -715,7 +724,7 @@ turn an ack into a retry or reject a `publish()`. Your own extensions can follow
 |---|---|---|
 | `Component` | class | `mount()`, `unmount()`, `handle()`, `initialize()`, `start()`, `stop()`, `status()` |
 | `defineScheduledComponent` | function | A cron job as an `IScheduledComponent` (an `IComponent` with `settled()`) |
-| `defineIntervalComponent` | function | A fixed-delay job as an `IScheduledComponent` |
+| `defineIntervalComponent` | function | A fixed-delay job as an `IIntervalComponent` (an `IScheduledComponent` with `trigger()`) |
 | `defineComponentGroup` | function | Named components started in order and stopped and settled as one, as an `IComponentGroup` |
 | `IComponentGroup`, `ComponentGroupOptions`, `ComponentGroupStatus`, `ComponentGroupHooks` | type | A group (an `IComponent` with `add()`), its options, status and hook |
 | `systemClock` | const | The default `IClock` |
@@ -724,7 +733,7 @@ turn an ack into a retry or reject a `publish()`. Your own extensions can follow
 | `ICallable`, `ForwardedEvent` | type | A component with a `handle()`, and one forwarded event |
 | `IScheduledComponent`, `ScheduledComponentOptions`, `ScheduledComponentRunContext` | type | A scheduled component, its options, and what `run` receives (`scheduledAt`, `signal`) |
 | `IScheduleLock` | type | Elects one replica per tick: `acquire(key, ttlMs)` |
-| `IntervalComponentOptions`, `IntervalComponentHandlerContext`, `IntervalResult` | type | An interval component's options, what `handler` receives (`signal`), and what it returns |
+| `IIntervalComponent`, `IntervalTriggerOptions`, `IntervalComponentOptions`, `IntervalComponentHandlerContext`, `IntervalResult` | type | An interval component, the options of its `trigger()` (`abort`), its own options, what `handler` receives (`signal`), and what it returns |
 | `LocalDispatcher`, `RemoteDispatcher`, `RemoteWorker` | class | See [Dispatchers and workers](#dispatchers-and-workers) |
 | `IDispatcher`, `DispatchResult`, `LocalDispatchResult`, `LocalDispatcherOptions`, `RemoteDispatcherOptions`, `RemoteWorkerOptions` | type | Dispatcher contract, results and options |
 | `MessageBus` | class | Type dispatch over a driver, with hooks |

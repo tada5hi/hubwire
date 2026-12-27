@@ -1139,4 +1139,349 @@ describe('src/component/interval', () => {
         await c.stop();
         expect(vi.getTimerCount()).toBe(baseline);
     });
+
+    describe('start() between the end of a pass and its follow-up', () => {
+        // the follow-up runs a few microtasks after the handler settled: try a start() at each of them
+        const DEPTHS = Array.from({ length: 12 }, (_, i) => i);
+
+        const startAfterPass = async (result: IntervalResult, depth: number, runOnStart: boolean) => {
+            const clock = new FakeClock(START);
+            const gate = Promise.withResolvers<void>();
+            const passes: number[] = [];
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                runOnStart,
+                clock,
+                handler: async () => {
+                    passes.push(clock.now() - START);
+
+                    if (passes.length === 1) {
+                        await gate.promise;
+
+                        return result;
+                    }
+
+                    return undefined;
+                },
+            });
+
+            void c.start();
+            await drain();
+
+            if (!runOnStart) {
+                clock.advance(1000);
+            }
+
+            gate.resolve();
+
+            for (let i = 0; i < depth; i++) {
+                await Promise.resolve();
+            }
+
+            void c.start();
+            await drain();
+
+            return { 
+                c, 
+                clock, 
+                passes, 
+            };
+        };
+
+        it.each(DEPTHS)('should keep the loop running after { done: true } (%i microtasks)', async (depth) => {
+            const { 
+                c, 
+                clock, 
+                passes, 
+            } = await startAfterPass({ done: true }, depth, false);
+
+            expect(clock.timerCount).toBe(1);
+            clock.advance(1000);
+            await drain();
+            expect(passes).toEqual([1000, 2000]);
+            await c.stop();
+        });
+
+        it.each(DEPTHS)('should run no extra pass when the start pass goes on (%i microtasks)', async (depth) => {
+            const { 
+                c, 
+                clock, 
+                passes, 
+            } = await startAfterPass({ delayMs: 500 }, depth, true);
+
+            expect(passes).toEqual([0]);
+            clock.advance(500);
+            await drain();
+            expect(passes).toEqual([0, 500]);
+            await c.stop();
+        });
+    });
+
+    describe('a start() request that no longer applies', () => {
+        it('should not outlive the pass it arrived in', async () => {
+            const clock = new FakeClock(START);
+            const { passes, handler } = record(clock, [undefined, { done: true }]);
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                clock,
+                handler: () => {
+                    if (passes.length === 0) {
+                        void c.start();
+                    }
+
+                    return handler();
+                },
+            });
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            clock.advance(1000);
+            await drain();
+            expect(passes).toEqual([1000, 2000]);
+            expect(clock.timerCount).toBe(0);
+        });
+
+        it('should be cleared by stop(), also for a loop started later', async () => {
+            const clock = new FakeClock(START);
+            const { passes, handler } = record(clock, [undefined, { done: true }]);
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                runOnStart: true,
+                clock,
+                handler: () => {
+                    if (passes.length === 0) {
+                        void c.start();
+                        void c.stop();
+                    }
+
+                    return handler();
+                },
+            });
+
+            await c.start();
+            await drain();
+            await c.start();
+            await drain();
+            expect(passes).toEqual([0, 0]);
+            expect(clock.timerCount).toBe(0);
+        });
+    });
+
+    describe('trigger()', () => {
+        /**
+         * A component whose passes each wait for their gate; an abort ends a pass early.
+         */
+        const define = (clock: FakeClock, results: IntervalResult[] = []) => {
+            const passes: number[] = [];
+            const signals: AbortSignal[] = [];
+            const gates: PromiseWithResolvers<void>[] = [];
+            const component = defineIntervalComponent({
+                intervalMs: 1000,
+                clock,
+                handler: async ({ signal }) => {
+                    const index = passes.length;
+                    const gate = Promise.withResolvers<void>();
+
+                    passes.push(clock.now() - START);
+                    signals.push(signal);
+                    gates.push(gate);
+                    signal.addEventListener('abort', () => gate.resolve());
+                    await gate.promise;
+
+                    return results[index];
+                },
+            });
+
+            return {
+                component,
+                passes,
+                signals,
+                gates,
+            };
+        };
+
+        it('should cut a wait and wait intervalMs after the pass', async () => {
+            const clock = new FakeClock(START);
+            const { passes, handler } = record(clock);
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                clock,
+                handler,
+            });
+
+            await c.start();
+            clock.advance(300);
+            c.trigger();
+            await drain();
+            expect(passes).toEqual([300]);
+            expect(clock.timerCount).toBe(1);
+            clock.advance(999);
+            await drain();
+            expect(passes).toEqual([300]);
+            clock.advance(1);
+            await drain();
+            expect(passes).toEqual([300, 1300]);
+            await c.stop();
+        });
+
+        it('should run one next pass right after the pass in flight, however often it is called', async () => {
+            const clock = new FakeClock(START);
+            const { 
+                component: c, 
+                passes, 
+                signals, 
+                gates, 
+            } = define(clock, [{ delayMs: 5000 }]);
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            c.trigger();
+            c.trigger();
+            await drain();
+            expect(passes).toEqual([1000]);
+            expect(signals[0]?.aborted).toBe(false);
+            gates[0]?.resolve();
+            await drain();
+            expect(passes).toEqual([1000, 1000]);
+            gates[1]?.resolve();
+            await drain();
+            expect(passes).toEqual([1000, 1000]);
+            expect(clock.timerCount).toBe(1);
+            await c.stop();
+        });
+
+        it('should abort the pass in flight with { abort: true } and run the next one with a fresh signal', async () => {
+            const clock = new FakeClock(START);
+            const { 
+                component: c, 
+                passes, 
+                signals, 
+            } = define(clock);
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            c.trigger({ abort: true });
+            await drain();
+            expect(passes).toEqual([1000, 1000]);
+            expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+            await c.stop();
+        });
+
+        it('should run the next pass also when the pass in flight returns { done: true }', async () => {
+            const clock = new FakeClock(START);
+            const { 
+                component: c, 
+                passes, 
+                gates, 
+            } = define(clock, [{ done: true }, { done: true }]);
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            c.trigger();
+            gates[0]?.resolve();
+            await drain();
+            expect(passes).toEqual([1000, 1000]);
+            gates[1]?.resolve();
+            await drain();
+            expect(passes).toEqual([1000, 1000]);
+            expect(clock.timerCount).toBe(0);
+        });
+
+        it('should run the next pass at once when the pass in flight fails', async () => {
+            const clock = new FakeClock(START);
+            const passes: number[] = [];
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                clock,
+                handler: async () => {
+                    passes.push(clock.now() - START);
+
+                    if (!(passes.length === 1)) {
+                        return;
+                    }
+
+                    c.trigger();
+
+                    throw new Error('failed');
+                },
+            });
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            expect(passes).toEqual([1000, 1000]);
+            expect(clock.timerCount).toBe(1);
+            await c.stop();
+        });
+
+        it('should run a pass at once when called right after start()', async () => {
+            const clock = new FakeClock(START);
+            const { passes, handler } = record(clock);
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                clock,
+                handler,
+            });
+
+            void c.start();
+            c.trigger();
+            await drain();
+            expect(passes).toEqual([0]);
+            expect(clock.timerCount).toBe(1);
+            await c.stop();
+        });
+
+        it('should do nothing before start(), after stop() and after { done: true }', async () => {
+            const clock = new FakeClock(START);
+            const { passes, handler } = record(clock, [{ done: true }]);
+            const c = defineIntervalComponent({
+                intervalMs: 1000,
+                clock,
+                handler,
+            });
+
+            c.trigger();
+            await drain();
+            expect(passes).toEqual([]);
+
+            await c.start();
+            await c.stop();
+            c.trigger();
+            await drain();
+            expect(passes).toEqual([]);
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            c.trigger();
+            await drain();
+            expect(passes).toEqual([1000]);
+            expect(clock.timerCount).toBe(0);
+        });
+
+        it('should be cleared by a stop() during the pass, also for a loop started again', async () => {
+            const clock = new FakeClock(START);
+            const { 
+                component: c, 
+                passes, 
+                gates, 
+            } = define(clock);
+
+            await c.start();
+            clock.advance(1000);
+            await drain();
+            c.trigger();
+            await c.stop();
+            void c.start();
+            gates[0]?.resolve();
+            await drain();
+            expect(passes).toEqual([1000]);
+            expect(clock.timerCount).toBe(1);
+            await c.stop();
+        });
+    });
 });
