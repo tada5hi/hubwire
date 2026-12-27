@@ -165,6 +165,25 @@ export interface IScheduledComponent extends Omit<IComponent, 'handle'> {
     settled(): Promise<void>;
 }
 
+export type IntervalTriggerOptions = {
+    /**
+     * Also abort the signal of a pass in flight, for a pass that only waits on I/O. Default: false
+     */
+    abort?: boolean,
+};
+
+/**
+ * What defineIntervalComponent returns: a component whose next pass can be requested.
+ */
+export interface IIntervalComponent extends IScheduledComponent {
+    /**
+     * Run a pass now: cuts a wait in progress; while a pass is in flight, one next pass runs
+     * right after it, whatever it returns (also `{ done: true }`) and however often this is called.
+     * Does nothing while the loop is not running. stop() clears a requested pass.
+     */
+    trigger(options?: IntervalTriggerOptions): void;
+}
+
 /**
  * Elects one replica per tick. Every implementation keeps this contract:
  * the first caller for a key wins, atomically across callers and replicas;
@@ -262,14 +281,14 @@ export type IntervalComponentHookContext = {
  */
 export type IntervalComponentHooks = {
     /**
-     * A pass threw, rejected or returned an invalid delayMs. The loop waits intervalMs.
+     * A pass threw, rejected or returned an invalid delayMs. The loop waits intervalMs, unless trigger() was called during the pass.
      */
     onError?(error: unknown, context: IntervalComponentHookContext): void,
 };
 
 export type IntervalComponentHandlerContext = {
     /**
-     * Aborted by stop() while the pass runs. The pass may end early; settled() still waits for it.
+     * Aborted by stop() or trigger({ abort: true }) while the pass runs. The pass may end early; settled() still waits for it.
      */
     signal: AbortSignal,
 };
@@ -277,7 +296,8 @@ export type IntervalComponentHandlerContext = {
 /**
  * What a pass decides about the loop: nothing waits `intervalMs`; `{ delayMs }` waits that
  * long once (a positive finite number, else the pass counts as failed); `{ done: true }`
- * ends the loop, as stop() would, until the next start(). `done` wins over `delayMs`.
+ * ends the loop, as stop() would, until the next start(), unless a start() or trigger() arrived
+ * during the pass. `done` wins over `delayMs`.
  */
 export type IntervalResult = void | {
     delayMs?: number,

@@ -2,7 +2,7 @@ import { systemClock } from '../clock';
 import type { ClockTimer } from '../clock';
 import { createPassRunner } from './pass';
 import type {
-    IScheduledComponent,
+    IIntervalComponent,
     IntervalComponentHookContext,
     IntervalComponentOptions,
     IntervalResult,
@@ -22,11 +22,12 @@ type Decision = { done: true } | { done: false, delayMs: number };
  * once that pass settled (a start() while the loop only waits does nothing). A loop that begins
  * while a pass is in flight waits for it: with runOnStart it follows that pass's result, else its
  * first wait starts when the pass settled. stop() clears that request, aborts the signal of a pass in
- * flight but does not wait for it;
+ * flight but does not wait for it. trigger() cuts a wait, or queues one pass right after the one in
+ * flight, whatever that one returns; stop() clears it too;
  * a shutdown awaits settled() after stop(). A pass must never await its own component's
  * settled(): it would deadlock.
  */
-export function defineIntervalComponent(options: IntervalComponentOptions): IScheduledComponent {
+export function defineIntervalComponent(options: IntervalComponentOptions): IIntervalComponent {
     const { intervalMs } = options;
 
     if (!(Number.isFinite(intervalMs) && intervalMs > 0)) {
@@ -38,9 +39,13 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
     const context: IntervalComponentHookContext = { name: options.name };
 
     let timer: ClockTimer | undefined;
-    let looping = false;
-    // a start() arrived while a pass was in flight: a `{ done: true }` of that pass must not end the loop
+    // the generation of the running loop, from its start() until it ends. Without a timer, a pass
+    // is in flight or its decision is not followed yet
+    let loop: number | undefined;
+    // a start() arrived before the pass's decision was followed: `{ done: true }` must not end the loop
     let requested = false;
+    // a trigger() arrived before the pass's decision was followed: the next pass runs without a wait
+    let triggered = false;
 
     const decide = (result: IntervalResult): Decision => {
         if (typeof result !== 'object' || result === null) {
@@ -71,9 +76,13 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
 
     const halt = () => {
         runner.next();
-        looping = false;
+        loop = undefined;
         timer?.clear();
         timer = undefined;
+    };
+
+    const pass = (current: number) => {
+        void execute().then((decision) => follow(current, decision));
     };
 
     // after a pass of generation `current` decided: wait for the next one or end
@@ -84,8 +93,16 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
         }
 
         const restart = requested;
+        const immediate = triggered;
 
         requested = false;
+        triggered = false;
+
+        if (immediate) {
+            pass(current);
+
+            return;
+        }
 
         if (decision.done) {
             halt();
@@ -97,7 +114,6 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
             return;
         }
 
-        looping = true;
         wait(current, clock.now() + decision.delayMs);
     };
 
@@ -114,7 +130,7 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
                 return;
             }
 
-            void execute().then((decision) => follow(current, decision));
+            pass(current);
         }, Math.min(until - clock.now(), MAX_TIMER_MS));
 
         if (options.unref) {
@@ -123,11 +139,13 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
     }
 
     async function begin() {
-        if (looping) {
+        if (loop !== undefined) {
             return;
         }
 
         const current = runner.next();
+
+        loop = current;
 
         if (options.runOnStart) {
             // runs a pass, or joins the one in flight and follows its result
@@ -145,7 +163,7 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
         async start() {
             const inFlight = runner.inFlight();
 
-            if (inFlight) {
+            if (inFlight || (loop !== undefined && !timer)) {
                 // keep running: a `{ done: true }` of this pass begins the loop again
                 requested = true;
             }
@@ -158,8 +176,28 @@ export function defineIntervalComponent(options: IntervalComponentOptions): ISch
             // does not wait for a pass in flight (a pass may stop its own component), see settled();
             // only aborts its signal; nothing is armed after it
             requested = false;
+            triggered = false;
             halt();
             runner.abort();
+        },
+        trigger(options = {}) {
+            if (loop === undefined) {
+                return;
+            }
+
+            if (timer) {
+                timer.clear();
+                timer = undefined;
+                pass(loop);
+
+                return;
+            }
+
+            triggered = true;
+
+            if (options.abort) {
+                runner.abort();
+            }
         },
         settled: () => runner.settled(),
         status: () => runner.status(),
