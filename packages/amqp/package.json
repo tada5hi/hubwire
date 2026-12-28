@@ -47,7 +47,7 @@
     },
     "license": "MIT",
     "dependencies": {
-        "amqp-extension": "^5.1.2"
+        "amqp-extension": "^5.2.0"
     },
     "devDependencies": {
         "@hubwire/test": "^0.1.4",
