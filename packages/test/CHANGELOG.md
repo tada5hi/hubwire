@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.5](https://github.com/tada5hi/hubwire/compare/test-v0.1.4...test-v0.1.5) (2026-12-28)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * hubwire bumped from ^0.2.4 to ^0.2.5
+  * peerDependencies
+    * hubwire bumped from ^0.2.4 to ^0.2.5
+
 ## [0.1.4](https://github.com/tada5hi/hubwire/compare/test-v0.1.3...test-v0.1.4) (2026-12-27)
 
 

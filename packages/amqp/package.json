@@ -1,6 +1,6 @@
 {
     "name": "@hubwire/amqp",
-    "version": "0.2.4",
+    "version": "0.2.5",
     "type": "module",
     "description": "AMQP (RabbitMQ) driver for the hubwire message bus, built on amqp-extension.",
     "author": {
@@ -50,10 +50,10 @@
         "amqp-extension": "^5.2.0"
     },
     "devDependencies": {
-        "@hubwire/test": "^0.1.4",
-        "hubwire": "^0.2.4"
+        "@hubwire/test": "^0.1.5",
+        "hubwire": "^0.2.5"
     },
     "peerDependencies": {
-        "hubwire": "^0.2.4"
+        "hubwire": "^0.2.5"
     }
 }

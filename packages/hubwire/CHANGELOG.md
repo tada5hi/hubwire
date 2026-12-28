@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/tada5hi/hubwire/compare/hubwire-v0.2.4...hubwire-v0.2.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#53](https://github.com/tada5hi/hubwire/issues/53)) ([3a89725](https://github.com/tada5hi/hubwire/commit/3a89725821215cd277a92386be152b0ffcfb4d5e))
+
 ## [0.2.4](https://github.com/tada5hi/hubwire/compare/hubwire-v0.2.3...hubwire-v0.2.4) (2026-12-27)
 
 

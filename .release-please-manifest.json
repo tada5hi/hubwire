@@ -1,5 +1,5 @@
 {
-    "packages/hubwire": "0.2.4",
-    "packages/amqp": "0.2.4",
-    "packages/test": "0.1.4"
+    "packages/hubwire": "0.2.5",
+    "packages/amqp": "0.2.5",
+    "packages/test": "0.1.5"
 }

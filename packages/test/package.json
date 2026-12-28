@@ -1,6 +1,6 @@
 {
     "name": "@hubwire/test",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "type": "module",
     "description": "Test-framework-agnostic conformance suite for hubwire message bus drivers (vitest, jest, node:test).",
     "author": {
@@ -47,9 +47,9 @@
     },
     "license": "MIT",
     "devDependencies": {
-        "hubwire": "^0.2.4"
+        "hubwire": "^0.2.5"
     },
     "peerDependencies": {
-        "hubwire": "^0.2.4"
+        "hubwire": "^0.2.5"
     }
 }
