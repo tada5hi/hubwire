@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.5](https://github.com/tada5hi/hubwire/compare/amqp-v0.2.4...amqp-v0.2.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#53](https://github.com/tada5hi/hubwire/issues/53)) ([3a89725](https://github.com/tada5hi/hubwire/commit/3a89725821215cd277a92386be152b0ffcfb4d5e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @hubwire/test bumped from ^0.1.4 to ^0.1.5
+    * hubwire bumped from ^0.2.4 to ^0.2.5
+  * peerDependencies
+    * hubwire bumped from ^0.2.4 to ^0.2.5
+
 ## [0.2.4](https://github.com/tada5hi/hubwire/compare/amqp-v0.2.3...amqp-v0.2.4) (2026-12-27)
 
 
