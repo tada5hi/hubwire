@@ -47,7 +47,7 @@
     },
     "license": "MIT",
     "dependencies": {
-        "croner": "^11.0.0"
+        "croner": "^11.2.1"
     },
     "nx": {
         "implicitDependencies": [
